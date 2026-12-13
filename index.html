@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tap & Chill - Mini Game Casual</title>
+  <style>
+    :root {
+      --bg-top: #1a1b4b;
+      --bg-bottom: #3b2667;
+      --card-bg: rgba(255, 255, 255, 0.1);
+      --text-main: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.75);
+      --accent: #38bdf8;
+      --accent-2: #f472b6;
+      --success: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+      color: var(--text-main);
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HUD / Papan Skor Atas */
+    .hud {
+      z-index: 10;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) auto;
+      gap: 8px;
+      padding: 14px 16px 8px;
+      align-items: stretch;
+    }
+
+    .stat-box {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .sound-btn {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      color: var(--text-main);
+      font-size: 18px;
+      width: 48px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.95);
+    }
+
+    .top-bar-actions {
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px 6px;
+      min-height: 28px;
+    }
+
+    .mode-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .combo-badge {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    .combo-badge.active {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+
+    /* Area Bermain */
+    #game-area {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow:
+        inset -6px -8px 14px rgba(0, 0, 0, 0.22),
+        inset 6px 6px 12px rgba(255, 255, 255, 0.45),
+        0 8px 20px rgba(0, 0, 0, 0.25);
+      transform: translate(-50%, -50%) scale(0.4);
+      animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      transition: transform 0.08s ease;
+    }
+
+    .bubble:active {
+      transform: translate(-50%, -50%) scale(0.88);
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      top: 18%;
+      left: 22%;
+      width: 24%;
+      height: 14%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+      transform: rotate(-25deg);
+    }
+
+    @keyframes popIn {
+      to {
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+
+    /* Efek Teks Poin Melayang */
+    .floating-text {
+      position: absolute;
+      font-weight: 800;
+      font-size: 18px;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.65s ease-out forwards;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      z-index: 8;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.9);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -120%) scale(1.15);
+      }
+    }
+
+    /* Overlay Mulai & Selesai */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(15, 16, 42, 0.76);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 26px 22px;
+      text-align: center;
+    }
+
+    .modal h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+    }
+
+    .modal p {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .mode-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .mode-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 12px 10px;
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .mode-card.selected {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .mode-card-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .mode-card-desc {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .final-score {
+      font-size: 40px;
+      font-weight: 900;
+      color: var(--success);
+      margin: 8px 0 18px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Slot Iklan Placeholder */
+    .ad-slot {
+      z-index: 10;
+      margin: 0 16px 14px;
+      min-height: 54px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255, 255, 255, 0.28);
+      background: rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 8px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="stat-box">
+        <div class="stat-label">Skor</div>
+        <div class="stat-value" id="score">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label" id="time-label">Waktu</div>
+        <div class="stat-value" id="time">30s</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Terbaik</div>
+        <div class="stat-value" id="high-score">0</div>
+      </div>
+      <button class="sound-btn" id="sound-btn" title="Aktifkan/Matikan Suara" aria-label="Suara">🔊</button>
+    </header>
+
+    <div class="top-bar-actions">
+      <span class="mode-pill" id="mode-pill">Mode: Arcade</span>
+      <div class="combo-badge" id="combo-badge">COMBO x2!</div>
+      <button class="btn-ghost" id="stop-or-menu-btn">Selesai</button>
+    </div>
+
+    <main id="game-area"></main>
+
+    <!-- Ganti isi #ad-banner dengan kode script iklan web saat sudah live -->
+    <footer class="ad-slot" id="show_12468392">
+      Area Banner Iklan (Siap dipasang kode Adsterra / Monetag / AdSense)
+    </footer>
+
+    <!-- Layar Awal & Pilih Mode -->
+    <div class="overlay" id="start-overlay">
+      <div class="modal">
+        <h1>Tap &amp; Chill</h1>
+        <p>Pilih mode bermain santai sesuai mood kamu, lalu pecahkan gelembungnya.</p>
+
+        <div class="mode-picker">
+          <button type="button" class="mode-card selected" data-mode="arcade" id="pick-arcade">
+            <div class="mode-card-title">⚡ Arcade (30s)</div>
+            <div class="mode-card-desc">Kejar skor &amp; combo sebelum waktu habis.</div>
+          </button>
+          <button type="button" class="mode-card" data-mode="zen" id="pick-zen">
+            <div class="mode-card-title">🌿 Zen Mode</div>
+            <div class="mode-card-desc">Tanpa batas waktu, pelan &amp; menenangkan.</div>
+          </button>
+        </div>
+
+        <button class="btn-primary" id="start-btn">Mulai Main</button>
+      </div>
+    </div>
+
+    <!-- Layar Selesai -->
+    <div class="overlay hidden" id="end-overlay">
+      <div class="modal">
+        <h1 id="end-title">Sesi Selesai!</h1>
+        <p id="result-note">Santai tapi seru. Skor kamu:</p>
+        <div class="final-score" id="final-score">0</div>
+        <button class="btn-primary" id="restart-btn">Main Lagi</button>
+        <button class="btn-secondary" id="change-mode-btn">Ganti Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const gameArea = document.getElementById("game-area");
+    const scoreEl = document.getElementById("score");
+    const timeLabelEl = document.getElementById("time-label");
+    const timeEl = document.getElementById("time");
+    const highScoreEl = document.getElementById("high-score");
+    const modePillEl = document.getElementById("mode-pill");
+    const comboBadge = document.getElementById("combo-badge");
+    const soundBtn = document.getElementById("sound-btn");
+    const stopOrMenuBtn = document.getElementById("stop-or-menu-btn");
+
+    const startOverlay = document.getElementById("start-overlay");
+    const endOverlay = document.getElementById("end-overlay");
+    const endTitleEl = document.getElementById("end-title");
+    const finalScoreEl = document.getElementById("final-score");
+    const resultNoteEl = document.getElementById("result-note");
+    const startBtn = document.getElementById("start-btn");
+    const restartBtn = document.getElementById("restart-btn");
+    const changeModeBtn = document.getElementById("change-mode-btn");
+    const modeCards = document.querySelectorAll(".mode-card");
+
+    const BUBBLE_COLORS = [
+      "#38bdf8",
+      "#f472b6",
+      "#4ade80",
+      "#facc15",
+      "#c084fc",
+      "#fb923c"
+    ];
+
+    const GAME_DURATION = 30;
+    let selectedMode = "arcade"; // "arcade" | "zen"
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let combo = 0;
+    let isPlaying = false;
+    let spawnTimer = null;
+    let countdownTimer = null;
+    let soundEnabled = localStorage.getItem("tapChillSound") !== "off";
+
+    // --- Web Audio API Sound Engine (Tanpa File Audio Eksternal) ---
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playPopSound(comboCount = 1, isBonus = false) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      // Pitch naik pelan seiring combo agar terasa memuaskan
+      const pitchBoost = Math.min(260, comboCount * 18);
+      const startFreq = (isBonus ? 520 : 340) + pitchBoost;
+      const endFreq = startFreq * (isBonus ? 1.55 : 1.45);
+
+      osc.type = isBonus ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.11);
+
+      const volume = selectedMode === "zen" ? 0.12 : 0.16;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    function playMissSound() {
+      if (selectedMode === "zen") return; // Mode Zen tanpa bunyi penalti
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(115, now + 0.12);
+
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    function playEndSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const notes = [440, 554.37, 659.25];
+      notes.forEach((freq, idx) => {
+        const now = ctx.currentTime + idx * 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.24);
+      });
+    }
+
+    function updateSoundButton() {
+      soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+      localStorage.setItem("tapChillSound", soundEnabled ? "on" : "off");
+    }
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      updateSoundButton();
+      if (soundEnabled) {
+        playPopSound(1, false);
+      }
+    });
+
+    updateSoundButton();
+
+    // --- High Score Per Mode ---
+    function getHighScoreKey(mode = selectedMode) {
+      return mode === "zen" ? "tapChillHighScoreZen" : "tapChillHighScoreArcade";
+    }
+
+    function getHighScore(mode = selectedMode) {
+      return Number(localStorage.getItem(getHighScoreKey(mode)) || 0);
+    }
+
+    function setHighScore(val, mode = selectedMode) {
+      localStorage.setItem(getHighScoreKey(mode), String(val));
+    }
+
+    function refreshHudModeInfo() {
+      highScoreEl.textContent = getHighScore(selectedMode);
+      if (selectedMode === "zen") {
+        modePillEl.textContent = "Mode: Zen (Santai)";
+        timeLabelEl.textContent = "Santai";
+        timeEl.textContent = "∞";
+        stopOrMenuBtn.textContent = "Selesai";
+      } else {
+        modePillEl.textContent = "Mode: Arcade";
+        timeLabelEl.textContent = "Waktu";
+        timeEl.textContent = `${timeLeft}s`;
+        stopOrMenuBtn.textContent = "Ulang";
+      }
+    }
+
+    // --- Pemilihan Mode ---
+    modeCards.forEach((card) => {
+      card.addEventListener("click", () => {
+        modeCards.forEach((c) => c.classList.remove("selected"));
+        card.classList.add("selected");
+        selectedMode = card.dataset.mode;
+        refreshHudModeInfo();
+      });
+    });
+
+    function updateComboBadge() {
+      if (combo >= 2) {
+        const multiplier = Math.min(4, 1 + Math.floor(combo / 3));
+        comboBadge.textContent = `COMBO ${combo}x (x${multiplier})`;
+        comboBadge.classList.add("active");
+      } else {
+        comboBadge.classList.remove("active");
+      }
+    }
+
+    function showFloatingText(x, y, text, color = "#ffffff") {
+      const el = document.createElement("div");
+      el.className = "floating-text";
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      gameArea.appendChild(el);
+      setTimeout(() => el.remove(), 650);
+    }
+
+    function spawnBubble() {
+      if (!isPlaying) return;
+
+      const areaRect = gameArea.getBoundingClientRect();
+      const size = selectedMode === "zen"
+        ? Math.random() * 26 + 62 // Sedikit lebih besar & santai di Zen
+        : Math.random() * 28 + 54;
+
+      const padding = size / 2 + 12;
+      const maxX = Math.max(padding + 10, areaRect.width - padding);
+      const maxY = Math.max(padding + 10, areaRect.height - padding);
+
+      const x = Math.random() * (maxX - padding) + padding;
+      const y = Math.random() * (maxY - padding) + padding;
+      const color = BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
+      const isBonus = Math.random() < 0.16;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.style.width = `${size}px`;
+      bubble.style.height = `${size}px`;
+      bubble.style.left = `${x}px`;
+      bubble.style.top = `${y}px`;
+      bubble.style.background = isBonus
+        ? "radial-gradient(circle at 30% 30%, #fef08a, #eab308)"
+        : `radial-gradient(circle at 30% 30%, #ffffff55, ${color})`;
+
+      let popped = false;
+
+      bubble.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (!isPlaying || popped) return;
+        popped = true;
+
+        combo += 1;
+        const multiplier = Math.min(4, 1 + Math.floor(combo / 3));
+        const basePoints = isBonus ? 25 : 10;
+        const gained = basePoints * multiplier;
+
+        score += gained;
+        scoreEl.textContent = score;
+        updateComboBadge();
+        playPopSound(combo, isBonus);
+
+        showFloatingText(x, y, `+${gained}`, isBonus ? "#fde047" : "#4ade80");
+        bubble.remove();
+      });
+
+      gameArea.appendChild(bubble);
+
+      const lifeTime = selectedMode === "zen"
+        ? 3400
+        : Math.max(1150, 2100 - (GAME_DURATION - timeLeft) * 25);
+
+      setTimeout(() => {
+        if (!popped && bubble.parentElement) {
+          if (selectedMode === "arcade") {
+            combo = 0;
+            updateComboBadge();
+          }
+          bubble.remove();
+        }
+      }, lifeTime);
+    }
+
+    gameArea.addEventListener("pointerdown", (e) => {
+      if (!isPlaying) return;
+      if (e.target === gameArea && selectedMode === "arcade") {
+        combo = 0;
+        updateComboBadge();
+        playMissSound();
+        const rect = gameArea.getBoundingClientRect();
+        showFloatingText(e.clientX - rect.left, e.clientY - rect.top, "Miss!", "#fda4af");
+      }
+    });
+
+    function clearTimers() {
+      clearInterval(spawnTimer);
+      clearInterval(countdownTimer);
+      spawnTimer = null;
+      countdownTimer = null;
+    }
+
+    function startGame() {
+      ensureAudioContext();
+      clearTimers();
+
+      score = 0;
+      timeLeft = GAME_DURATION;
+      combo = 0;
+      isPlaying = true;
+
+      scoreEl.textContent = "0";
+      updateComboBadge();
+      refreshHudModeInfo();
+      gameArea.innerHTML = "";
+
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+
+      spawnBubble();
+      const spawnInterval = selectedMode === "zen" ? 950 : 620;
+      spawnTimer = setInterval(spawnBubble, spawnInterval);
+
+      if (selectedMode === "arcade") {
+        countdownTimer = setInterval(() => {
+          timeLeft -= 1;
+          timeEl.textContent = `${timeLeft}s`;
+          if (timeLeft <= 0) {
+            endGame("Waktu Habis!");
+          }
+        }, 1000);
+      }
+    }
+
+    function endGame(customTitle = "Sesi Selesai!") {
+      if (!isPlaying && !endOverlay.classList.contains("hidden")) return;
+      isPlaying = false;
+      clearTimers();
+      gameArea.innerHTML = "";
+      comboBadge.classList.remove("active");
+      playEndSound();
+
+      const currentBest = getHighScore(selectedMode);
+      finalScoreEl.textContent = score;
+      endTitleEl.textContent = customTitle;
+
+      if (score > currentBest) {
+        setHighScore(score, selectedMode);
+        highScoreEl.textContent = score;
+        resultNoteEl.textContent = `Rekor baru di mode ${selectedMode === "zen" ? "Zen" : "Arcade"}!`;
+      } else {
+        resultNoteEl.textContent = selectedMode === "zen"
+          ? "Sesi santai selesai. Skor terkumpul:"
+          : "Santai tapi seru. Skor akhir kamu:";
+      }
+
+      endOverlay.classList.remove("hidden");
+    }
+
+    stopOrMenuBtn.addEventListener("click", () => {
+      if (selectedMode === "zen" && isPlaying) {
+        endGame("Sesi Zen Selesai");
+      } else if (isPlaying) {
+        startGame();
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+    changeModeBtn.addEventListener("click", () => {
+      clearTimers();
+      isPlaying = false;
+      gameArea.innerHTML = "";
+      endOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+      refreshHudModeInfo();
+    });
+
+    refreshHudModeInfo();
+  </script>
+</body>
+</html>
